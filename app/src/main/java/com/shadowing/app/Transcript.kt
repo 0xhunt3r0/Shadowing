@@ -1,12 +1,15 @@
 package com.shadowing.app
 
+import android.util.Xml
 import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Same method the original app used: YouTube "player" API with the ANDROID client, then the English caption track as json3. */
+/** YouTube "player" API with the ANDROID client, then the English caption track. */
 object Transcript {
     private const val UA = "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip"
     private const val MAX_MIN = 20
@@ -56,6 +59,7 @@ object Transcript {
             mapOf("Content-Type" to "application/json", "User-Agent" to UA, "X-Goog-Api-Format-Version" to "2")
         )
         if (code != 200) throw TErr("generic", "YouTube player API returned $code")
+        if (text.trimStart().startsWith("<")) throw TErr("generic", "YouTube returned an unexpected response")
         val data = JSONObject(text)
         val status = data.optJSONObject("playabilityStatus")
         if (status != null && status.optString("status", "OK") != "OK") {
@@ -87,8 +91,9 @@ object Transcript {
         val base = track.getString("baseUrl")
         val host = URL(base).host
         if (!(host == "youtube.com" || host.endsWith(".youtube.com"))) throw TErr("generic", "Invalid caption URL received from YouTube")
-        val capUrl = base + (if (base.contains("?")) "&" else "?") + "fmt=json3"
-        val (cc, ct) = http(capUrl, "GET", null, mapOf("User-Agent" to UA))
+        // The signed URL already has fmt=srv3. Appending another fmt is ignored, so YouTube
+        // returns XML and JSONObject throws "Value <?xml ... cannot be converted to JSONObject".
+        val (cc, ct) = http(captionJson3Url(base), "GET", null, mapOf("User-Agent" to UA))
         if (cc != 200) throw TErr("generic", "Caption fetch returned $cc")
         if (ct.isBlank()) throw TErr("nocc", "Caption fetch returned an empty body.")
 
@@ -98,7 +103,99 @@ object Transcript {
             .put("author", vd.optString("author", ""))
             .put("duration", duration)
             .put("kind", track.optString("kind", "manual"))
-            .put("json3", JSONObject(ct))
+            .put("json3", captionsToJson(ct))
+    }
+
+    /** Replace an existing fmt (usually srv3). A second fmt parameter does not override the first. */
+    private fun captionJson3Url(base: String): String {
+        val q = base.indexOf('?')
+        if (q < 0) return "$base?fmt=json3"
+        val kept = base.substring(q + 1).split('&').filter { it.isNotEmpty() && !it.startsWith("fmt=") }
+        return base.substring(0, q) + "?" + (kept + "fmt=json3").joinToString("&")
+    }
+
+    /** json3 when YouTube honors fmt, otherwise the srv3 XML it returns by default. */
+    private fun captionsToJson(body: String): JSONObject {
+        val trimmed = body.trimStart()
+        if (trimmed.startsWith("{")) return JSONObject(trimmed)
+        if (trimmed.startsWith("<")) return srv3ToJson3(trimmed)
+        throw TErr("generic", "Unexpected caption format from YouTube")
+    }
+
+    private fun srv3ToJson3(xml: String): JSONObject {
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        parser.setInput(StringReader(xml))
+        val events = JSONArray()
+        var type = parser.eventType
+        while (type != XmlPullParser.END_DOCUMENT) {
+            if (type == XmlPullParser.START_TAG && parser.name == "p") {
+                val event = readParagraph(parser)
+                if (event.getJSONArray("segs").length() > 0) events.put(event)
+            }
+            type = parser.next()
+        }
+        if (events.length() == 0) throw TErr("nocc", "Captions were empty.")
+        return JSONObject().put("events", events)
+    }
+
+    private fun readParagraph(parser: XmlPullParser): JSONObject {
+        val start = parser.getAttributeValue(null, "t")?.toLongOrNull() ?: 0L
+        val dur = parser.getAttributeValue(null, "d")?.toLongOrNull() ?: 0L
+        val segs = JSONArray()
+        val loose = StringBuilder()
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> {
+                    if (parser.name == "s") {
+                        val off = parser.getAttributeValue(null, "t")?.toLongOrNull()
+                        val text = readElementText(parser).replace('\n', ' ').trim()
+                        if (text.isNotEmpty()) {
+                            val seg = JSONObject().put("utf8", text)
+                            if (off != null) seg.put("tOffsetMs", off)
+                            segs.put(seg)
+                        }
+                    } else {
+                        skipElement(parser)
+                    }
+                }
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> loose.append(parser.text)
+                XmlPullParser.END_TAG -> if (parser.name == "p") break
+                XmlPullParser.END_DOCUMENT -> break
+            }
+        }
+        if (segs.length() == 0) {
+            val text = loose.toString().replace('\n', ' ').trim()
+            if (text.isNotEmpty()) segs.put(JSONObject().put("utf8", text))
+        }
+        return JSONObject().put("tStartMs", start).put("dDurationMs", dur).put("segs", segs)
+    }
+
+    private fun readElementText(parser: XmlPullParser): String {
+        val name = parser.name
+        val sb = StringBuilder()
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> depth++
+                XmlPullParser.END_TAG -> depth--
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (depth == 1) sb.append(parser.text)
+                XmlPullParser.END_DOCUMENT -> return sb.toString()
+            }
+        }
+        if (parser.name != name) throw TErr("generic", "Malformed caption XML")
+        return sb.toString()
+    }
+
+    private fun skipElement(parser: XmlPullParser) {
+        var depth = 1
+        while (depth > 0) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> depth++
+                XmlPullParser.END_TAG -> depth--
+                XmlPullParser.END_DOCUMENT -> return
+            }
+        }
     }
 
     fun translateJson(tl: String, linesJson: String): String {
