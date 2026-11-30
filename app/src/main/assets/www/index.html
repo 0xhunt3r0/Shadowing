@@ -263,7 +263,7 @@ async function openPlayer(id) {
   const results = getResults(id);
   const firstOpen = v.sentences.findIndex((_, i) => !passed(results, i));
   P = { v, sents: v.sentences, idx: Math.max(0, firstOpen), mode: 'listen', loop: false, slow: false, subs: true, hint: LS.get('shadowing:typeHintOn', false),
-    results, yt: null, ready: false, playing: false, endAt: 0, continuous: false, guard: 0, timer: null, lang: LS.get('shadowing:lang', ''), tr: {}, rec: null, own: {}, typed: {}, fails: 0, partial: '', last: {} };
+    results, yt: null, ready: false, playing: false, endAt: 0, continuous: false, guard: 0, timer: null, lang: LS.get('shadowing:lang', ''), tr: {}, rec: null, own: {}, typed: {}, fails: 0, partial: '', last: {}, micBlocked: false };
   show('player');
   $('#vwrap').innerHTML = '<div id="yt"></div><div class="blocker"></div><div class="vmsg" id="vmsg"></div>';
   renderAll();
@@ -352,12 +352,13 @@ function renderShadow(b) {
     <div class="sent sentbox">${P.subs || r ? sent : '<span style="filter:blur(7px)">' + esc(s.text) + '</span>'}</div>
     ${transHtml(P.idx)}
     <div class="score ${showScore == null ? '' : showScore >= Core.PASS ? 'pass' : 'fail'}">${showScore == null ? (best != null ? 'Best ' + best : '') : showScore + '%'}</div>
-    <div class="hint" id="hint">${P.rec ? (P.partial ? '“' + esc(P.partial) + '”' : 'Listening… say the sentence') : r ? (r.score >= Core.PASS ? 'Great job!' : 'Try again — green words were heard, red were missed.') : 'Listen, then tap the mic and repeat it.'}</div>
+    <div class="hint" id="hint">${P.rec ? (P.partial ? '“' + esc(P.partial) + '”' : 'Listening… say the sentence') : P.micBlocked ? 'Microphone is blocked. Allow it for Shadowing, then tap the mic again.' : r ? (r.score >= Core.PASS ? 'Great job!' : 'Try again — green words were heard, red were missed.') : 'Listen, then tap the mic and repeat it.'}</div>
     <div class="acts">
       <button class="big" data-act="listen" title="Listen">🎧</button>
       <button class="big mic ${P.rec ? 'rec' : ''}" data-act="mic" title="Record">${P.rec ? '■' : '🎤'}</button>
       <button class="big" data-act="own" title="Play mine" ${P.own[P.idx] ? '' : 'disabled style="opacity:.35"'}>▶️</button>
     </div>
+    ${P.micBlocked ? '<div class="acts"><button class="btn" data-act="micSettings">Open microphone settings</button></div>' : ''}
     ${r && r.score >= Core.PASS ? '<div class="acts"><button class="btn" data-act="next">Next sentence →</button></div>' : ''}
   </div>`;
 }
@@ -415,6 +416,7 @@ document.addEventListener('click', e => {
     case 'subs': P.subs = !P.subs; renderBody(false); renderControls(); break;
     case 'tr': langDialog(); break;
     case 'mic': P.rec ? stopRec(false) : startRec(); break;
+    case 'micSettings': if (window.Android && window.Android.openMicSettings) window.Android.openMicSettings(); break;
     case 'own': playOwn(); break;
     case 'hint': P.hint = !P.hint; LS.set('shadowing:typeHintOn', P.hint); renderBody(false); break;
     case 'check': checkTyped(); break;
@@ -442,18 +444,30 @@ async function startRec() {
   const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
   const state = { rec, final: '', chunks: [], mr: null, stream: null, done: false };
   P.rec = state; P.partial = ''; delete P.last[P.idx]; renderBody(false);
-  try { // own voice recording (best effort)
-    state.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.mr = new MediaRecorder(state.stream); state.mr.ondataavailable = ev => ev.data.size && state.chunks.push(ev.data);
-    state.mr.onstop = () => { if (state.chunks.length) P.own[P.idx0 != null ? P.idx0 : P.idx] = URL.createObjectURL(new Blob(state.chunks, { type: state.mr.mimeType })); };
-    P.idx0 = P.idx; state.mr.start();
-  } catch (e) {}
+  // Native speech recognition owns the mic. getUserMedia at the same time makes Android deny RECORD_AUDIO.
+  const nativeMic = !!(window.Android && window.Android.startListening);
+  if (!nativeMic) {
+    try { // own voice recording (best effort)
+      state.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      state.mr = new MediaRecorder(state.stream); state.mr.ondataavailable = ev => ev.data.size && state.chunks.push(ev.data);
+      state.mr.onstop = () => { if (state.chunks.length) P.own[P.idx0 != null ? P.idx0 : P.idx] = URL.createObjectURL(new Blob(state.chunks, { type: state.mr.mimeType })); };
+      P.idx0 = P.idx; state.mr.start();
+    } catch (e) {}
+  }
   rec.onresult = ev => {
+    P.micBlocked = false;
     let interim = '', fin = '';
     for (let i = 0; i < ev.results.length; i++) { const tr = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += tr + ' '; else interim += tr; }
     state.final = fin; P.partial = (fin + interim).trim(); const h = $('#hint'); if (h) h.textContent = '“' + P.partial + '”';
   };
-  rec.onerror = ev => { state.err = ev.error; if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Microphone permission was denied.', 4000); };
+  rec.onerror = ev => {
+    state.err = ev.error;
+    if (ev.error === 'permission-blocked') { P.micBlocked = true; toast('Allow the microphone for Shadowing in Settings, then tap the mic again.', 5000); }
+    else if (ev.error === 'not-allowed') toast('Allow the microphone to practice shadowing.', 4000);
+    else if (ev.error === 'service-not-allowed') toast('Speech recognition is not available on this phone.', 5000);
+    else if (ev.error === 'busy') toast('Speech recognition is busy. Wait a moment and try again.', 4000);
+    else if (ev.error === 'audio-capture') toast('Could not capture audio. Check that no other app is using the microphone.', 5000);
+  };
   rec.onend = () => finishRec(state);
   try { rec.start(); } catch (e) { P.rec = null; renderBody(false); }
 }
@@ -467,7 +481,12 @@ function finishRec(s) {
   if (s.done || !P) return; s.done = true; cleanupRec(s);
   if (P.rec === s) P.rec = null;
   const text = (s.final || P.partial || '').trim();
-  if (!text) { renderBody(false); const h = $('#hint'); if (h) h.textContent = s.err === 'not-allowed' ? 'Microphone blocked.' : "Didn't catch that. Tap the mic and try again."; return; }
+  if (!text) {
+    if (s.err === 'permission-blocked') P.micBlocked = true;
+    renderBody(false); const h = $('#hint');
+    if (h) h.textContent = s.err === 'permission-blocked' ? 'Microphone blocked. Allow it in Settings.' : s.err === 'not-allowed' ? 'Microphone is off. Tap the mic and choose Allow.' : s.err === 'service-not-allowed' ? 'Speech recognition is not available on this phone.' : s.err === 'audio-capture' ? 'Could not capture audio. Another app may be using the microphone.' : "Didn't catch that. Tap the mic and try again.";
+    return;
+  }
   const out = Core.score(cur().text, text); P.last[P.idx] = out;
   record('shadow', out.score); renderBody(false); renderControls();
 }
@@ -524,6 +543,12 @@ window.__back = () => {
   if ($('#modal').classList.contains('on')) { closeModal(); return true; }
   if ($('#player').classList.contains('on')) { leave(); return true; }
   return false;
+};
+// Called by the Android side after the user returns from the system settings and
+// the microphone permission is now granted.
+window.__micReady = () => {
+  if (P) { P.micBlocked = false; renderBody(false); }
+  toast('Microphone enabled. Tap the mic to practice.');
 };
 renderChips(); renderLib();
 </script>
