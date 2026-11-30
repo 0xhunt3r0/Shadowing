@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Shadowing</title>
+<style>
+:root{--bg:#fff;--fg:#17171a;--mut:#6b6d75;--line:#e6e6e8;--chip:#f1f2f4;--accent:#2f6bff;--ok:#34c759;--okbg:#d4edda;--bad:#e5484d;--badbg:#f8d7da;--card:#fff;--warn:#ff9a3c}
+@media(prefers-color-scheme:dark){:root{--bg:#121214;--fg:#f2f2f4;--mut:#9a9ca4;--line:#2a2a2e;--chip:#222226;--card:#1a1a1d;--okbg:#1a3a1a;--badbg:#3a1a1a;--accent:#5b8cff}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+#app{max-width:760px;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative}
+.view{display:none;flex:1;min-height:0;flex-direction:column}.view.on{display:flex}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.round{width:38px;height:38px;border-radius:19px;background:var(--chip);display:grid;place-items:center;font-size:18px;flex:none}
+h1{margin:0;font-size:24px;font-weight:800;flex:1}
+.scroll{flex:1;overflow:auto;padding:4px 14px 90px}
+.addrow{display:flex;gap:8px;padding:0 14px 10px}
+.addrow .in{flex:1;display:flex;align-items:center;gap:8px;background:var(--chip);border-radius:14px;padding:0 12px}
+.addrow input{flex:1;border:0;background:none;outline:0;color:inherit;font:inherit;padding:12px 0;min-width:0}
+.btn{background:var(--accent);color:#fff;border-radius:14px;padding:0 18px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sec{background:var(--chip);color:var(--fg)}.btn[disabled]{opacity:.5}
+.chips{display:flex;gap:8px;padding:0 14px 10px;overflow:auto}
+.chip{padding:7px 14px;border-radius:18px;background:var(--chip);font-weight:700;font-size:14px;white-space:nowrap}.chip.on{background:var(--fg);color:var(--bg)}
+.sub{color:var(--mut);font-size:13px;margin:6px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;text-align:left;display:block;width:100%}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000}
+.card .meta{padding:8px 10px 10px}.card .t{font-weight:700;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
+.pill{display:inline-block;font-size:11px;font-weight:800;border-radius:8px;padding:2px 7px;margin-top:6px;margin-right:4px;background:var(--chip);color:var(--mut)}
+.pill.beginner{background:#e2e8f0;color:#475569}.pill.intermediate{background:#fff0d6;color:#b45309}.pill.advanced{background:#d9f5e3;color:#15803d}
+.pill.prog{background:#fff0d6;color:#b45309}.pill.done{background:var(--okbg);color:#15803d}
+.rm{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;font-size:14px;display:grid;place-items:center}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+/* player */
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px 8px}
+.track{flex:1;height:10px;border-radius:6px;background:var(--chip);overflow:hidden}.fill{height:100%;background:var(--ok);width:0;transition:width .25s}
+.cnt{font-weight:700;font-size:13px;color:var(--mut);min-width:48px;text-align:right}
+.vwrap{background:#000;width:100%;aspect-ratio:16/9;position:relative;max-height:34vh;margin:0 auto}
+.vwrap #yt,.vwrap iframe{position:absolute;inset:0;width:100%;height:100%}
+.vwrap .blocker{position:absolute;inset:0;z-index:2}
+.vmsg{position:absolute;inset:0;color:#fff;display:none;place-items:center;text-align:center;padding:20px;z-index:3;background:rgba(0,0,0,.8);font-size:14px}
+.tabs{display:flex;gap:6px;padding:10px 14px 4px}
+.tab{flex:1;padding:9px 4px;border-radius:12px;background:var(--chip);font-weight:700;font-size:14px;text-align:center}.tab.on{background:var(--accent);color:#fff}
+.body{flex:1;overflow:auto;padding:6px 14px 10px;min-height:0}
+.row{display:flex;gap:10px;padding:10px 6px;border-radius:12px;align-items:flex-start;cursor:pointer}
+.row>div:nth-child(2){flex:1;min-width:0}.row.act{background:var(--chip)}.row .ic{width:20px;margin-top:3px;text-align:center;color:var(--mut)}
+.row .tx{flex:1;font-size:18px;line-height:1.4;font-weight:700;color:var(--mut)}
+.row.act .tx{color:var(--fg)}.w{transition:color .1s}.w.done{color:var(--fg)}.w.on{background:rgba(47,107,255,.25);border-radius:4px}
+.blur .tx{filter:blur(6px);user-select:none}
+.tr{font-size:14px;font-weight:500;color:var(--mut);margin-top:2px}
+.badge{font-size:11px;font-weight:800;border-radius:8px;padding:2px 7px;margin-top:3px;background:var(--okbg);color:#15803d}.badge.low{background:var(--badbg);color:var(--bad)}
+.stage{padding:10px 2px;display:flex;flex-direction:column;gap:14px}
+.sent{font-size:22px;font-weight:800;line-height:1.5;text-align:center}
+.sent .wd{display:inline-block;padding:0 4px;border-radius:6px;margin:1px}.wd.ok{background:var(--okbg);color:#15803d}.wd.no{background:var(--badbg);color:var(--bad)}
+.acts{display:flex;justify-content:center;gap:16px;align-items:center}
+.big{width:64px;height:64px;border-radius:32px;background:var(--chip);display:grid;place-items:center;font-size:26px}
+.big.mic{background:var(--accent);color:#fff;width:76px;height:76px;border-radius:38px;font-size:32px}.big.mic.rec{background:var(--bad);animation:pulse 1.1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(229,72,77,.18)}}
+.score{text-align:center;font-weight:800;font-size:32px}.score.pass{color:var(--ok)}.score.fail{color:var(--bad)}
+.hint{text-align:center;color:var(--mut);font-size:14px;min-height:20px}
+textarea{width:100%;min-height:92px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:18px;padding:12px;resize:none;outline:0}
+textarea:focus{border-color:var(--accent)}
+.blanks{text-align:center;letter-spacing:2px;font-weight:700;color:var(--mut);font-size:18px;word-break:break-word}
+.ctrl{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:8px 6px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.cb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--mut);min-width:0;flex:1;padding:4px 0;border-radius:10px;white-space:nowrap}
+.cb .i{font-size:20px;color:var(--fg)}.cb.on{color:var(--accent)}.cb.on .i{color:var(--accent)}.cb[disabled]{opacity:.35}
+.cb.play{flex:1.3}.cb.play .i{width:48px;height:48px;border-radius:24px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:22px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.on{display:flex}.sheet{background:var(--bg);width:100%;max-width:760px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.sheet h3{margin:0 0 8px}.sheet p{color:var(--mut);margin:6px 0}
+.sheet input[type=text],.sheet textarea{width:100%;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:12px;padding:10px;font:inherit;font-size:15px;margin:6px 0;min-height:0}
+.sheet textarea{min-height:140px}
+.sheet .r{display:flex;gap:8px;margin-top:10px;justify-content:flex-end;flex-wrap:wrap}
+.opt{display:block;width:100%;text-align:left;padding:12px;border-radius:12px;background:var(--chip);margin:6px 0;font-weight:600}.opt.on{outline:2px solid var(--accent)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:90%;text-align:center}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.cele{position:absolute;inset:0;pointer-events:none;display:none;place-items:center;font-size:72px;z-index:40}
+.cele.on{display:grid;animation:pop .9s ease-out forwards}@keyframes pop{0%{transform:scale(.3);opacity:0}40%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:0}}
+.done-box{text-align:center;padding:30px 10px}.done-box .big-n{font-size:56px;font-weight:900}
+.err{background:var(--badbg);color:var(--bad);border-radius:12px;padding:10px 12px;margin:0 14px 10px;font-size:14px;display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HOME -->
+  <section id="home" class="view on">
+    <div class="top"><h1>Shadowing</h1></div>
+    <div class="addrow">
+      <label class="in"><span style="color:#f00;font-size:20px">▶</span><input id="url" placeholder="Paste YouTube URL or video ID" autocapitalize="none" autocorrect="off" enterkeyhint="go"><button id="clr" class="rm" style="position:static;background:var(--mut);display:none">✕</button></label>
+      <button id="load" class="btn">Load</button>
+    </div>
+    <div id="err" class="err"></div>
+    <div class="chips" id="chips"></div>
+    <div class="scroll" id="lib"></div>
+  </section>
+
+  <!-- PLAYER -->
+  <section id="player" class="view">
+    <div class="bar"><button class="round" data-act="back">‹</button><div class="track"><div class="fill" id="pfill"></div></div><div class="cnt" id="pcnt">0/0</div></div>
+    <div class="vwrap" id="vwrap"><div id="yt"></div><div class="blocker"></div><div class="vmsg" id="vmsg"></div></div>
+    <div class="tabs" id="tabs">
+      <button class="tab" data-mode="listen">🎧 Listen</button>
+      <button class="tab" data-mode="shadow">🎤 Shadow</button>
+      <button class="tab" data-mode="type">⌨️ Type</button>
+    </div>
+    <div class="body" id="pbody"></div>
+    <div class="ctrl" id="ctrl"></div>
+    <div class="cele" id="cele">🎉</div>
+  </section>
+</div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="core.js"></script>
+<script src="android-shim.js"></script>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const LEVELS = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+const LANGS = [['ar', 'العربية'], ['fr', 'Français'], ['es', 'Español'], ['de', 'Deutsch'], ['pt', 'Português'], ['it', 'Italiano'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['zh-CN', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['hi', 'हिन्दी'], ['id', 'Indonesia']];
+
+let library = LS.get('shadowing:library', []);
+let filter = 'all';
+const saveLib = () => LS.set('shadowing:library', library);
+const getResults = id => LS.get('shadowing:results:' + id, {});
+const saveResults = (id, r) => LS.set('shadowing:results:' + id, r);
+const passed = (r, i) => r[i] && Math.max(r[i].shadow || 0, r[i].type || 0) >= Core.PASS;
+function progressOf(v) { const r = getResults(v.videoId); let n = 0; for (let i = 0; i < v.sentences.length; i++) if (passed(r, i)) n++; return Math.round(100 * n / Math.max(1, v.sentences.length)); }
+
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', ms); }
+function modal(html) { $('#sheet').innerHTML = html; $('#modal').classList.add('on'); }
+function closeModal() { $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+function show(view) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === view)); }
+
+/* ================= HOME ================= */
+function renderChips() {
+  $('#chips').innerHTML = [['all', 'All'], ...Object.entries(LEVELS)].map(([k, l]) => `<button class="chip ${filter === k ? 'on' : ''}" data-f="${k}">${l}</button>`).join('');
+}
+function renderLib() {
+  const items = library.filter(v => filter === 'all' || v.level === filter);
+  const last = library.length && filter === 'all' ? library[0] : null;
+  let html = '';
+  if (!library.length) html = `<div class="empty"><div style="font-size:48px">🎬</div><b>No videos yet</b><p>Paste a YouTube link above to start shadowing.<br>Use videos where people speak English, up to ${Core.MAX_MINUTES} minutes, with captions.</p></div>`;
+  else {
+    html += `<div class="sub">${items.length} videos · hold or tap ✕ to remove one</div><div class="grid">`;
+    html += items.map(v => {
+      const p = progressOf(v);
+      const st = p >= 100 ? '<span class="pill done">Done ✓</span>' : p > 0 ? `<span class="pill prog">In progress ${p}%</span>` : '<span class="pill">New</span>';
+      return `<div class="card" data-open="${v.videoId}"><img loading="lazy" src="https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg" alt=""><button class="rm" data-rm="${v.videoId}">✕</button><div class="meta"><div class="t">${esc(v.title)}</div><span class="pill ${v.level}">${LEVELS[v.level] || ''}</span><span class="pill">${v.sentences.length} sentences</span>${st}</div></div>`;
+    }).join('') + '</div>';
+    if (!items.length) html = '<div class="empty">Nothing here</div>';
+  }
+  $('#lib').innerHTML = html;
+}
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filter = b.dataset.f; renderChips(); renderLib(); } });
+let pressT;
+$('#lib').addEventListener('pointerdown', e => { const c = e.target.closest('[data-open]'); if (!c || e.target.closest('[data-rm]')) return; pressT = setTimeout(() => { pressT = 'fired'; askRemove(c.dataset.open); }, 550); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('#lib').addEventListener(ev, () => { if (pressT !== 'fired') clearTimeout(pressT); }));
+$('#lib').addEventListener('click', e => {
+  if (pressT === 'fired') { pressT = null; return; }
+  const rm = e.target.closest('[data-rm]'); if (rm) { e.stopPropagation(); return askRemove(rm.dataset.rm); }
+  const c = e.target.closest('[data-open]'); if (c) openPlayer(c.dataset.open);
+});
+function askRemove(id) {
+  const v = library.find(x => x.videoId === id); if (!v) return;
+  modal(`<h3>Remove this video?</h3><p>${esc(v.title)}</p><p>Your scores for it will be deleted too.</p><div class="r"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" style="background:var(--bad)" id="rmok">Remove</button></div>`);
+  $('#rmok').onclick = () => { library = library.filter(x => x.videoId !== id); saveLib(); try { localStorage.removeItem('shadowing:results:' + id); } catch (e) {} closeModal(); renderLib(); };
+}
+$('#url').addEventListener('input', () => $('#clr').style.display = $('#url').value ? 'grid' : 'none');
+$('#clr').onclick = () => { $('#url').value = ''; $('#clr').style.display = 'none'; $('#err').style.display = 'none'; };
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo(); });
+$('#load').onclick = loadVideo;
+
+function showErr(msg, withManual, vid) {
+  const el = $('#err'); el.style.display = 'block';
+  el.innerHTML = esc(msg) + (withManual && !window.Android ? ` <button style="text-decoration:underline;font-weight:700" id="manualBtn">Add captions manually</button>` : '');
+  if (withManual && !window.Android) $('#manualBtn').onclick = () => manualDialog(vid);
+}
+
+async function loadVideo() {
+  const id = Core.extractVideoId($('#url').value);
+  $('#err').style.display = 'none';
+  if (!id) return showErr('That does not look like a YouTube link or video ID.');
+  const existing = library.find(v => v.videoId === id);
+  if (existing) { $('#url').value = ''; return openPlayer(id); }
+  const btn = $('#load'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+  try {
+    let data;
+    try {
+      const r = await fetch('/api/transcript?v=' + id);
+      if (!r.ok && r.status !== 200) throw new Error('http');
+      data = await r.json();
+    } catch (e) { throw { error: 'net', message: 'Could not reach the Shadowing server. Start it with "node server.js", or add the captions manually.' }; }
+    if (data.error) throw data;
+    const segs = Core.parseJson3(data.json3);
+    addVideo(id, data.title, data.duration, segs);
+  } catch (e) {
+    const manual = ['net', 'generic', 'nocc'].includes(e.error);
+    showErr(e.message || 'Something went wrong.', manual, id);
+  } finally { btn.disabled = false; btn.textContent = 'Load'; }
+}
+
+function addVideo(id, title, duration, segs) {
+  const sentences = Core.buildSentences(segs);
+  if (sentences.length < 2) throw { error: 'nocc', message: 'Not enough caption text to build sentences.' };
+  const dur = duration || Math.ceil(sentences[sentences.length - 1].end);
+  if (dur > Core.MAX_MINUTES * 60) throw { error: 'long', message: `This video is too long (${Math.round(dur / 60)} minutes). Please use videos up to ${Core.MAX_MINUTES} minutes.` };
+  const v = { videoId: id, title: title || 'Unknown Title', duration: dur, level: Core.guessLevel(sentences, dur), sentences, addedAt: Date.now() };
+  library = [v, ...library.filter(x => x.videoId !== id)]; saveLib();
+  $('#url').value = ''; $('#clr').style.display = 'none';
+  renderLib(); openPlayer(id);
+}
+
+function manualDialog(vid) {
+  modal(`<h3>Add captions manually</h3>
+  <p>Paste captions (SRT, VTT, or lines like <code>0:12 Hello there</code>) or choose a file. In YouTube: ⋯ → Show transcript → copy.</p>
+  <input type="text" id="mUrl" placeholder="YouTube URL or video ID" value="${esc(vid || $('#url').value || '')}">
+  <input type="text" id="mTitle" placeholder="Title (optional)">
+  <textarea id="mText" placeholder="Paste captions here…"></textarea>
+  <input type="file" id="mFile" accept=".srt,.vtt,.txt">
+  <div id="mErr" class="err" style="margin:8px 0 0"></div>
+  <div class="r"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" id="mGo">Add video</button></div>`);
+  $('#mFile').onchange = async e => { const f = e.target.files[0]; if (f) $('#mText').value = await f.text(); };
+  $('#mGo').onclick = () => {
+    const id = Core.extractVideoId($('#mUrl').value); const er = $('#mErr');
+    const fail = m => { er.style.display = 'block'; er.textContent = m; };
+    if (!id) return fail('Enter a valid YouTube link or video ID.');
+    const segs = Core.parseTextCaptions($('#mText').value);
+    if (segs.length < 2) return fail('Could not find timed captions. Use SRT/VTT or "m:ss text" lines.');
+    try { addVideo(id, $('#mTitle').value.trim() || 'Video ' + id, 0, segs); closeModal(); } catch (e) { fail(e.message); }
+  };
+}
+
+/* ================= PLAYER ================= */
+let P = null;
+let ytPromise;
+function loadYT() {
+  if (ytPromise) return ytPromise;
+  ytPromise = new Promise(res => {
+    if (window.YT && YT.Player) return res(true);
+    window.onYouTubeIframeAPIReady = () => res(true);
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => res(false); document.head.appendChild(s);
+    setTimeout(() => res(!!(window.YT && YT.Player)), 12000);
+  });
+  return ytPromise;
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+async function openPlayer(id) {
+  const v = library.find(x => x.videoId === id); if (!v) return;
+  library = [v, ...library.filter(x => x !== v)]; saveLib();
+  if (P) destroyPlayer();
+  const results = getResults(id);
+  const firstOpen = v.sentences.findIndex((_, i) => !passed(results, i));
+  P = { v, sents: v.sentences, idx: Math.max(0, firstOpen), mode: 'listen', loop: false, slow: false, subs: true, hint: LS.get('shadowing:typeHintOn', false),
+    results, yt: null, ready: false, playing: false, endAt: 0, continuous: false, guard: 0, timer: null, lang: LS.get('shadowing:lang', ''), tr: {}, rec: null, own: {}, typed: {}, fails: 0, partial: '', last: {} };
+  show('player');
+  $('#vwrap').innerHTML = '<div id="yt"></div><div class="blocker"></div><div class="vmsg" id="vmsg"></div>';
+  renderAll();
+  const ok = await loadYT();
+  if (!P || P.v.videoId !== id) return;
+  if (!ok) return vmsg('Could not load the YouTube player. Check your connection.');
+  P.yt = new YT.Player('yt', {
+    videoId: id, host: 'https://www.youtube-nocookie.com',
+    playerVars: { controls: 0, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, disablekb: 1, fs: 0, origin: location.origin.startsWith('http') ? location.origin : undefined },
+    events: {
+      onReady: () => { P.ready = true; applyRate(); renderControls(); },
+      onStateChange: e => { P.playing = e.data === 1; if (e.data === 0) stopPoll(); renderControls(); },
+      onError: e => vmsg([101, 150, 152, 153].includes(e.data) ? 'The owner of this video does not allow playing it here. Remove it and try another video.' : 'The video didn\'t load.')
+    }
+  });
+  if (P.lang) ensureTranslations();
+}
+function vmsg(t) { const m = $('#vmsg'); m.textContent = t; m.style.display = 'grid'; }
+function destroyPlayer() { stopPoll(); stopRec(true); try { P.yt && P.yt.destroy(); } catch (e) {} P = null; }
+function leave() { if (P) destroyPlayer(); show('home'); renderLib(); }
+const cur = () => P.sents[P.idx];
+function applyRate() { try { P.yt.setPlaybackRate(P.slow ? 0.5 : 1); } catch (e) {} }
+
+/* playback */
+function stopPoll() { clearInterval(P && P.timer); if (P) P.timer = null; }
+function startPoll() { stopPoll(); P.timer = setInterval(tick, 60); }
+function playSentence(i, continuous = false) {
+  if (!P || !P.ready) return toast('Player is still loading…');
+  stopRec(true);
+  P.idx = Math.max(0, Math.min(P.sents.length - 1, i)); P.continuous = continuous; P.endAt = cur().end;
+  P.guard = performance.now() + 500;
+  P.yt.seekTo(cur().start, true); P.yt.playVideo(); applyRate(); startPoll();
+  renderBody(true); renderControls(); updateCount();
+}
+function pause() { try { P.yt.pauseVideo(); } catch (e) {} stopPoll(); P.continuous = false; }
+function tick() {
+  if (!P || !P.ready) return;
+  const t = P.yt.getCurrentTime(); if (performance.now() < P.guard) return;
+  highlightWords(t);
+  if (t >= P.endAt - 0.03) {
+    if (P.loop) { P.guard = performance.now() + 400; P.yt.seekTo(cur().start, true); return; }
+    if (P.continuous && P.idx < P.sents.length - 1) { P.idx++; P.endAt = cur().end; renderBody(true); updateCount(); return; }
+    const wasLast = P.continuous && P.idx >= P.sents.length - 1;
+    pause(); renderControls();
+    if (wasLast && P.mode === 'listen') showComplete();
+  }
+}
+function highlightWords(t) {
+  const row = $('#pbody .act, #pbody .sentbox'); if (!row) return;
+  const s = cur();
+  row.querySelectorAll('.w').forEach((el, k) => { const w = s.words[k]; if (!w) return; el.classList.toggle('on', t >= w.t0 && t < w.t1); el.classList.toggle('done', t >= w.t1); });
+}
+
+/* rendering */
+function renderAll() { renderTabs(); renderBody(true); renderControls(); updateCount(); }
+function updateCount() {
+  $('#pcnt').textContent = (P.idx + 1) + '/' + P.sents.length;
+  let n = 0; P.sents.forEach((_, i) => { if (passed(P.results, i)) n++; });
+  $('#pfill').style.width = Math.round(100 * n / P.sents.length) + '%';
+}
+function renderTabs() { document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.mode === P.mode)); }
+function wordsHtml(s, mark) { return s.words.map((w, k) => `<span class="w">${esc(w.w)}</span>`).join(' '); }
+function transHtml(i) { return P.lang && P.tr[i] ? `<div class="tr" dir="auto">${esc(P.tr[i])}</div>` : (P.lang ? '<div class="tr">…</div>' : ''); }
+
+function renderBody(scroll) {
+  if (!P) return;
+  const b = $('#pbody');
+  if (P.mode === 'listen') {
+    b.innerHTML = P.sents.map((s, i) => {
+      const sc = P.results[i] ? Math.max(P.results[i].shadow || 0, P.results[i].type || 0) : null;
+      return `<div class="row ${i === P.idx ? 'act' : ''} ${P.subs ? '' : 'blur'}" data-i="${i}"><div class="ic">${i === P.idx && P.playing ? '🔊' : '▶'}</div><div><div class="tx">${i === P.idx ? wordsHtml(s) : esc(s.text)}</div>${transHtml(i)}</div>${sc != null ? `<span class="badge ${sc >= Core.PASS ? '' : 'low'}">${sc}</span>` : ''}</div>`;
+    }).join('');
+    if (scroll) { const a = b.querySelector('.act'); if (a) a.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  } else if (P.mode === 'shadow') renderShadow(b);
+  else renderType(b);
+}
+
+function renderShadow(b) {
+  const s = cur(), r = P.last[P.idx], res = P.results[P.idx];
+  const best = res && res.shadow != null ? res.shadow : null;
+  let sent;
+  if (r) sent = r.results.map(x => `<span class="wd ${x.ok ? 'ok' : 'no'}">${esc(x.word)}</span>`).join(' ');
+  else sent = wordsHtml(s);
+  const showScore = r ? r.score : null;
+  b.innerHTML = `<div class="stage">
+    <div class="sent sentbox">${P.subs || r ? sent : '<span style="filter:blur(7px)">' + esc(s.text) + '</span>'}</div>
+    ${transHtml(P.idx)}
+    <div class="score ${showScore == null ? '' : showScore >= Core.PASS ? 'pass' : 'fail'}">${showScore == null ? (best != null ? 'Best ' + best : '') : showScore + '%'}</div>
+    <div class="hint" id="hint">${P.rec ? (P.partial ? '“' + esc(P.partial) + '”' : 'Listening… say the sentence') : r ? (r.score >= Core.PASS ? 'Great job!' : 'Try again — green words were heard, red were missed.') : 'Listen, then tap the mic and repeat it.'}</div>
+    <div class="acts">
+      <button class="big" data-act="listen" title="Listen">🎧</button>
+      <button class="big mic ${P.rec ? 'rec' : ''}" data-act="mic" title="Record">${P.rec ? '■' : '🎤'}</button>
+      <button class="big" data-act="own" title="Play mine" ${P.own[P.idx] ? '' : 'disabled style="opacity:.35"'}>▶️</button>
+    </div>
+    ${r && r.score >= Core.PASS ? '<div class="acts"><button class="btn" data-act="next">Next sentence →</button></div>' : ''}
+  </div>`;
+}
+
+function blanksFor(s) { return s.words.map(w => w.w.replace(/[A-Za-z0-9']/g, (c, i) => i === 0 ? c : '_')).join('  '); }
+function renderType(b) {
+  const s = cur(), r = P.last['t' + P.idx];
+  const best = P.results[P.idx] && P.results[P.idx].type;
+  b.innerHTML = `<div class="stage">
+    <div class="hint">Listen and type what you hear</div>
+    ${P.hint ? `<div class="blanks">${esc(blanksFor(s))}</div>` : ''}
+    ${r ? `<div class="sent sentbox">${r.results.map(x => `<span class="wd ${x.ok ? 'ok' : 'no'}">${esc(x.word)}</span>`).join(' ')}</div>` : ''}
+    ${transHtml(P.idx)}
+    <div class="score ${r ? (r.score >= Core.PASS ? 'pass' : 'fail') : ''}">${r ? r.score + '%' : (best != null ? 'Best ' + best : '')}</div>
+    <textarea id="typed" placeholder="Type the sentence…" autocapitalize="sentences" spellcheck="false">${esc(P.typed[P.idx] || '')}</textarea>
+    <div class="acts" style="flex-wrap:wrap">
+      <button class="btn sec" data-act="listen">🎧 Listen</button>
+      <button class="btn sec" data-act="hint">${P.hint ? 'Hide hint' : '💡 Hint'}</button>
+      <button class="btn" data-act="check">Check</button>
+      ${r && r.score >= Core.PASS ? '<button class="btn" data-act="next">Next sentence →</button>' : ''}
+      ${r && r.score < Core.PASS && P.fails >= 2 ? '<button class="btn sec" data-act="reveal">Show answer</button>' : ''}
+    </div></div>`;
+  const ta = $('#typed');
+  ta.oninput = () => { P.typed[P.idx] = ta.value; };
+  ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); checkTyped(); } };
+}
+
+function renderControls() {
+  if (!P) return;
+  const c = $('#ctrl');
+  const btn = (act, ic, lb, on, dis) => `<button class="cb ${on ? 'on' : ''}" data-act="${act}" ${dis ? 'disabled' : ''}><span class="i">${ic}</span>${lb}</button>`;
+  c.innerHTML = btn('prev', '⏮', 'Prev', false, P.idx === 0) +
+    `<button class="cb play" data-act="play"><span class="i">${P.playing ? '⏸' : '▶'}</span></button>` +
+    btn('next', '⏭', 'Next', false, P.idx >= P.sents.length - 1) +
+    btn('replay', '↻', 'Replay') + btn('slow', '🐢', 'Slow', P.slow) + btn('loop', '🔁', 'Repeat', P.loop) +
+    btn('subs', '💬', 'Subs', P.subs) + btn('tr', '🌐', P.lang ? P.lang.toUpperCase().slice(0, 5) : 'Translate', !!P.lang);
+}
+
+/* actions */
+function go(i) { stopRec(true); pause(); P.idx = Math.max(0, Math.min(P.sents.length - 1, i)); P.fails = 0; renderBody(true); renderControls(); updateCount(); if (P.mode === 'listen' || true) { if (P.ready) playSentence(P.idx, P.mode === 'listen' && P.continuous); } }
+function next() { if (P.idx < P.sents.length - 1) go(P.idx + 1); else showComplete(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-mode],.row[data-i]'); if (!t || !P || !$('#player').classList.contains('on')) { if (t && t.dataset.act === 'back') leave(); return; }
+  if (t.dataset.mode) { stopRec(true); pause(); P.mode = t.dataset.mode; P.fails = 0; renderAll(); return; }
+  if (t.classList.contains('row')) return playSentence(+t.dataset.i, false);
+  switch (t.dataset.act) {
+    case 'back': leave(); break;
+    case 'play': P.playing ? pause() : playSentence(P.idx, P.mode === 'listen'); renderControls(); break;
+    case 'prev': go(P.idx - 1); break;
+    case 'next': (P.idx >= P.sents.length - 1) ? showComplete() : go(P.idx + 1); break;
+    case 'replay': case 'listen': playSentence(P.idx, false); break;
+    case 'slow': P.slow = !P.slow; applyRate(); renderControls(); break;
+    case 'loop': P.loop = !P.loop; renderControls(); toast(P.loop ? 'Repeating this sentence' : 'Repeat off'); break;
+    case 'subs': P.subs = !P.subs; renderBody(false); renderControls(); break;
+    case 'tr': langDialog(); break;
+    case 'mic': P.rec ? stopRec(false) : startRec(); break;
+    case 'own': playOwn(); break;
+    case 'hint': P.hint = !P.hint; LS.set('shadowing:typeHintOn', P.hint); renderBody(false); break;
+    case 'check': checkTyped(); break;
+    case 'reveal': P.last['t' + P.idx] = { score: 0, results: cur().words.map(w => ({ word: w.w, ok: true })) }; renderBody(false); break;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!P || !$('#player').classList.contains('on') || /TEXTAREA|INPUT/.test(document.activeElement.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); P.playing ? pause() : playSentence(P.idx, P.mode === 'listen'); renderControls(); }
+  if (e.code === 'ArrowRight') go(P.idx + 1); if (e.code === 'ArrowLeft') go(P.idx - 1);
+});
+
+function record(kind, score) {
+  const r = P.results[P.idx] || (P.results[P.idx] = {});
+  r[kind] = Math.max(r[kind] || 0, score);
+  saveResults(P.v.videoId, P.results); updateCount();
+  if (score >= Core.PASS) celebrate();
+}
+function celebrate() { const c = $('#cele'); c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); }
+
+/* shadow: speech recognition + own recording */
+async function startRec() {
+  if (!SR) return toast('Speech recognition needs Chrome, Edge or Safari.', 4000);
+  pause(); stopRec(true);
+  const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  const state = { rec, final: '', chunks: [], mr: null, stream: null, done: false };
+  P.rec = state; P.partial = ''; delete P.last[P.idx]; renderBody(false);
+  try { // own voice recording (best effort)
+    state.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.mr = new MediaRecorder(state.stream); state.mr.ondataavailable = ev => ev.data.size && state.chunks.push(ev.data);
+    state.mr.onstop = () => { if (state.chunks.length) P.own[P.idx0 != null ? P.idx0 : P.idx] = URL.createObjectURL(new Blob(state.chunks, { type: state.mr.mimeType })); };
+    P.idx0 = P.idx; state.mr.start();
+  } catch (e) {}
+  rec.onresult = ev => {
+    let interim = '', fin = '';
+    for (let i = 0; i < ev.results.length; i++) { const tr = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += tr + ' '; else interim += tr; }
+    state.final = fin; P.partial = (fin + interim).trim(); const h = $('#hint'); if (h) h.textContent = '“' + P.partial + '”';
+  };
+  rec.onerror = ev => { state.err = ev.error; if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Microphone permission was denied.', 4000); };
+  rec.onend = () => finishRec(state);
+  try { rec.start(); } catch (e) { P.rec = null; renderBody(false); }
+}
+function stopRec(silent) {
+  if (!P || !P.rec) return; const s = P.rec;
+  if (silent) { s.done = true; P.rec = null; try { s.rec.abort(); } catch (e) {} cleanupRec(s); renderBody(false); }
+  else { try { s.rec.stop(); } catch (e) {} }
+}
+function cleanupRec(s) { try { s.mr && s.mr.state !== 'inactive' && s.mr.stop(); } catch (e) {} try { s.stream && s.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
+function finishRec(s) {
+  if (s.done || !P) return; s.done = true; cleanupRec(s);
+  if (P.rec === s) P.rec = null;
+  const text = (s.final || P.partial || '').trim();
+  if (!text) { renderBody(false); const h = $('#hint'); if (h) h.textContent = s.err === 'not-allowed' ? 'Microphone blocked.' : "Didn't catch that. Tap the mic and try again."; return; }
+  const out = Core.score(cur().text, text); P.last[P.idx] = out;
+  record('shadow', out.score); renderBody(false); renderControls();
+}
+function playOwn() { const u = P.own[P.idx]; if (u) { pause(); new Audio(u).play().catch(() => toast('Could not play the recording.')); } }
+
+/* type mode */
+function checkTyped() {
+  const v = (P.typed[P.idx] || '').trim(); if (!v) return toast('Type what you hear first.');
+  const out = Core.score(cur().text, v); P.last['t' + P.idx] = out;
+  if (out.score < Core.PASS) P.fails++; else P.fails = 0;
+  record('type', out.score); renderBody(false);
+}
+
+/* translation */
+function langDialog() {
+  modal(`<h3>Translate sentences</h3><p>Shows a translation under each sentence.</p><button class="opt ${!P.lang ? 'on' : ''}" data-l="">Off</button>` +
+    LANGS.map(([c, n]) => `<button class="opt ${P.lang === c ? 'on' : ''}" data-l="${c}">${n}</button>`).join(''));
+  $('#sheet').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; P.lang = b.dataset.l; LS.set('shadowing:lang', P.lang); P.tr = {}; closeModal(); renderBody(false); renderControls(); ensureTranslations(); };
+}
+async function ensureTranslations() {
+  if (!P || !P.lang) return;
+  const id = P.v.videoId, lang = P.lang, key = 'shadowing:tr:' + id + ':' + lang;
+  const cached = LS.get(key, null); if (cached) { P.tr = cached; return renderBody(false); }
+  const all = {};
+  try {
+    for (let i = 0; i < P.sents.length; i += 30) {
+      const lines = P.sents.slice(i, i + 30).map(s => s.text);
+      const r = await fetch('/api/translate?tl=' + encodeURIComponent(lang) + '&lines=' + encodeURIComponent(JSON.stringify(lines)));
+      const j = await r.json();
+      (j.translations || []).forEach((t, k) => { all[i + k] = t; });
+      if (!P || P.lang !== lang || P.v.videoId !== id) return;
+      P.tr = { ...all }; renderBody(false);
+    }
+    LS.set(key, all);
+  } catch (e) { toast('Translation failed. Check your connection.'); if (P) { P.lang = ''; renderBody(false); renderControls(); } }
+}
+
+/* completion */
+function showComplete() {
+  const done = P.sents.map((_, i) => P.results[i]).filter(Boolean);
+  const kind = P.mode === 'type' ? 'type' : 'shadow';
+  const vals = P.sents.map((_, i) => (P.results[i] || {})[kind]).filter(v => v != null);
+  const avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+  const nextMode = P.mode === 'listen' ? 'shadow' : P.mode === 'shadow' ? 'type' : null;
+  modal(`<div class="done-box"><div style="font-size:48px">🎉</div><h3>${P.mode === 'listen' ? 'You listened to everything' : 'Round complete'}</h3>
+    ${P.mode !== 'listen' ? `<div class="big-n">${avg}%</div><p>average score · ${vals.filter(v => v >= Core.PASS).length}/${P.sents.length} sentences passed</p>` : '<p>Now try repeating each sentence out loud.</p>'}
+    </div><div class="r" style="justify-content:center">${nextMode ? `<button class="btn" id="cNext">Try ${nextMode === 'shadow' ? 'Shadow' : 'Type'} mode</button>` : ''}<button class="btn sec" id="cAgain">Start over</button><button class="btn sec" id="cBack">Library</button></div>`);
+  if ($('#cNext')) $('#cNext').onclick = () => { closeModal(); P.mode = nextMode; P.idx = 0; renderAll(); };
+  $('#cAgain').onclick = () => { closeModal(); P.idx = 0; renderAll(); };
+  $('#cBack').onclick = () => { closeModal(); leave(); };
+}
+
+window.__back = () => {
+  if ($('#modal').classList.contains('on')) { closeModal(); return true; }
+  if ($('#player').classList.contains('on')) { leave(); return true; }
+  return false;
+};
+renderChips(); renderLib();
+</script>
+</body>
+</html>
